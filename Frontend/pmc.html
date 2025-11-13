@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pune Municipal Corporation — Civic App</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css"/>
+
+<style>
+:root{
+  --accent:#0f62fe;
+  --accent-2:#0366d6;
+  --bg:#f3f7fb;
+  --card:#fff;
+  --muted:#6b7280;
+  --success:#16a34a;
+  --danger:#ef4444;
+}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial;background:var(--bg);color:#0b1220}
+.app{max-width:480px;margin:12px auto;height:96vh;display:flex;flex-direction:column;background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 12px 30px rgba(2,6,23,0.08)}
+.header{padding:14px;color:white;background:linear-gradient(180deg,var(--accent),var(--accent-2));display:flex;align-items:center;gap:12px;}
+.header img.logo{width:52px;height:52px;border-radius:50%;background:#fff;padding:4px;object-fit:contain;border:2px solid #fbbf24;}
+.header .title{font-size:18px;font-weight:700;line-height:1.1}
+.header .subtitle{font-size:12px;opacity:0.95}
+.main{flex:1;overflow:auto;padding:12px;background:var(--bg)}
+.card{background:var(--card);border-radius:12px;padding:12px 12px 8px 12px;margin-bottom:12px;box-shadow:0 6px 18px rgba(16,24,40,0.04)}
+h2,h3{margin-top:0}
+input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ef;font-size:14px}
+.btn{background:var(--accent);color:#fff;border:0;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{padding:8px;border-bottom:1px solid #eef2f7;text-align:left;font-size:13px}
+.table th{background:#f8fafc;font-weight:700}
+.status-pending{color:var(--danger);font-weight:700}
+.status-solved{color:var(--success);font-weight:700}
+.small{font-size:13px;color:var(--muted)}
+#formMap,#servicesMap{height:400px;border-radius:10px;margin-top:10px;width:100%}
+.footer{padding:8px;text-align:center;font-size:12px;color:#6b7280;background:#fff;border-top:1px solid #eee}
+.bottomnav{display:flex;gap:4px;padding:8px;background:#fff;border-top:1px solid #eee}
+.bottomnav button{flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;font-weight:600;background:#f3f4f6}
+.bottomnav button.active{background:var(--accent);color:#fff}
+.contact-card{background:#f8fafc;border-radius:10px;padding:12px;font-size:13px;color:#374151;box-shadow:0 2px 6px rgba(0,0,0,0.05);line-height:1.6;margin-top:10px}
+.contact-card h3{font-size:14px;margin:0 0 6px 0;color:#0f62fe}
+.contact-card a{color:#0f62fe;text-decoration:none}
+
+/* Scrollable complaint list */
+#complaintsContainer {max-height:420px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:10px;background:#fafbfc;margin-top:10px;}
+#complaintsContainer::-webkit-scrollbar {width:6px;}
+#complaintsContainer::-webkit-scrollbar-thumb {background:#cbd5e1;border-radius:4px;}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="pmc_logo.png" alt="PMC logo">
+    <div>
+      <div class="title">Pune Municipal Corporation</div>
+      <div class="subtitle">City civic services — report, track, locate</div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- 🏠 Home -->
+    <section id="homeSection" class="card">
+      <h2>Welcome to the PMC Civic App</h2>
+      <p>The <strong>Pune Municipal Corporation (PMC)</strong> works to create a cleaner, greener, and smarter city for every citizen.</p>
+      <hr style="margin:18px 0;border:none;border-top:1px solid #eee;">
+      <section class="card" id="highlightsCard">
+        <h3>🌆 PMC Highlights</h3>
+        <ul style="list-style:none;padding:0;font-size:14px;line-height:1.6;">
+          <li>♻️ <strong>Swachh Pune 2025:</strong> Participate in waste segregation drives.</li>
+          <li>💧 <strong>Save Water Campaign:</strong> Fix leaking taps and report wastage.</li>
+          <li>🌳 <strong>Tree Plantation Week:</strong> Join your local green initiative.</li>
+          <li>🚴 <strong>Pune Smart Mobility:</strong> Support cycling and non-motorized transport.</li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- 📝 Complaint -->
+    <section id="formSection" class="card" style="display:none">
+      <h2>Submit a Complaint</h2>
+      <form id="complaintForm">
+        <label>Full Name</label><input id="inpName" required placeholder="Your name">
+        <label>Phone</label><input id="inpPhone" placeholder="+91...">
+        <label>Complaint Type</label>
+        <select id="inpType" required>
+          <option value="">— select —</option>
+          <option>Road / Pothole</option>
+          <option>Garbage / Waste</option>
+          <option>Manhole Overflow</option>
+          <option>Water Supply</option>
+          <option>Street Light</option>
+          <option>Other</option>
+        </select>
+        <label>Description</label><textarea id="inpDesc" placeholder="Describe the issue..." required></textarea>
+        <label>Urgency</label>
+        <select id="inpUrgency">
+          <option value="normal">Normal</option>
+          <option value="urgent">Urgent</option>
+          <option value="emergency">Emergency</option>
+        </select>
+        <label>Latitude</label><input id="inpLat" readonly>
+        <label>Longitude</label><input id="inpLng" readonly>
+        <div id="formMap"></div>
+        <small class="small">📍 Your location is auto-detected. You can move the marker if needed.</small>
+        <button type="submit" class="btn" style="margin-top:10px">Submit</button>
+        <div id="formMsg" class="small" style="margin-top:8px"></div>
+      </form>
+    </section>
+
+    <!-- 📋 Status -->
+    <section id="statusSection" class="card" style="display:none">
+      <h2>Registered Complaints</h2>
+      <div id="complaintsContainer">
+        <table class="table">
+          <thead><tr><th>ID</th><th>Type</th><th>Status</th><th>Submitted</th></tr></thead>
+          <tbody id="complaintsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 🧭 Services -->
+    <section id="servicesSection" class="card" style="display:none">
+      <h2>Nearby Services</h2>
+      <div id="servicesMap"></div>
+      <p class="small">🩺 Green – Hospitals<br>🚻 Blue – Toilets<br>🚔 Red – Police<br>🚌 Orange – Bus Stops</p>
+    </section>
+  </main>
+
+  <div id="infoPanel" style="background:white;border-top:1px solid #e5e7eb;padding:10px 12px;font-size:13px;text-align:center;">
+    <div id="liveTime" style="font-weight:600;color:#0f62fe;"></div>
+    <div id="tipText" style="font-style:italic;">“Making Pune cleaner, greener, smarter — together.”</div>
+    <div id="pmcInitiative" style="font-size:12px;color:#555;">🏗️ <strong>PMC Initiative:</strong> Smart Waste Segregation Campaign 2025</div>
+  </div>
+
+  <nav class="bottomnav">
+    <button data-target="homeSection" class="active">Home</button>
+    <button data-target="formSection">Complaint</button>
+    <button data-target="statusSection">Status</button>
+    <button data-target="servicesSection">Services</button>
+  </nav>
+
+  <div class="footer small">Connected to Flask + PostgreSQL © PMC</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+<script>
+const API_URL="http://127.0.0.1:5000/api/complaints";
+let formMap,formMarker,formLayerGroup,servicesMap,userLocation=null,routingControl=null;
+
+// 🧭 Tabs
+document.querySelectorAll('.bottomnav button').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  document.querySelectorAll('.bottomnav button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const t=btn.dataset.target;
+  ['homeSection','formSection','statusSection','servicesSection'].forEach(id=>{
+   document.getElementById(id).style.display=id===t?'block':'none';
+  });
+  if(t==='formSection'&&!formMap)setTimeout(initFormMap,200);
+  if(t==='statusSection')fetchComplaints();
+  if(t==='servicesSection')setTimeout(initServicesMap,200);
+ });
+});
+
+// 🗺️ Complaint map
+function initFormMap(){
+ formMap=L.map('formMap').setView([18.52,73.85],13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(formMap);
+ formLayerGroup=L.layerGroup().addTo(formMap);
+ formMarker=L.marker([18.52,73.85],{draggable:true}).addTo(formMap);
+ formMarker.on('drag',()=>{const p=formMarker.getLatLng();inpLat.value=p.lat.toFixed(6);inpLng.value=p.lng.toFixed(6);});
+ if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{
+  const {latitude,longitude}=p.coords;userLocation=[latitude,longitude];
+  formMap.setView([latitude,longitude],15);
+  formMarker.setLatLng([latitude,longitude]);
+  inpLat.value=latitude.toFixed(6);inpLng.value=longitude.toFixed(6);
+ });
+ loadExistingComplaints();
+}
+
+async function loadExistingComplaints(){
+ try{
+  const res=await fetch(API_URL);
+  const complaints=await res.json();
+  formLayerGroup.clearLayers();
+  complaints.forEach(c=>{
+   const m=L.marker([c.lat,c.lng]).addTo(formLayerGroup);
+   m.bindPopup(`<b>${c.type}</b><br>${c.desc}<br>Status: ${c.status}`);
+  });
+ }catch(e){console.log("Error loading complaints:",e);}
+}
+
+document.getElementById("complaintForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const data={reporter:inpName.value,phone:inpPhone.value,type:inpType.value,desc:inpDesc.value,urgency:inpUrgency.value,lat:parseFloat(inpLat.value),lng:parseFloat(inpLng.value)};
+ try{
+  const res=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  if(res.ok){
+   document.getElementById("formMsg").textContent="✅ Complaint submitted successfully!";
+   loadExistingComplaints();fetchComplaints();
+  }else document.getElementById("formMsg").textContent="❌ Error submitting complaint.";
+ }catch{document.getElementById("formMsg").textContent="⚠️ Server not reachable.";}
+});
+
+// 📋 Status tab
+async function fetchComplaints(){
+ try{
+  const res=await fetch(API_URL);
+  const complaints=await res.json();
+  const tbody=document.getElementById("complaintsTbody");
+  tbody.innerHTML="";
+  complaints.forEach(c=>{
+   const statusClass=c.status==="Pending"?"status-pending":"status-solved";
+   const tr=document.createElement("tr");
+   tr.innerHTML=`<td>${c.id}</td><td>${c.type}</td><td class="${statusClass}">${c.status}</td><td>${new Date(c.ts).toLocaleString()}</td>`;
+   tbody.appendChild(tr);
+  });
+ }catch{document.getElementById("complaintsTbody").innerHTML="<tr><td colspan='4'>⚠️ Could not fetch complaints</td></tr>";}
+}
+
+// 🧭 Services map
+async function initServicesMap(){
+ if(servicesMap){servicesMap.invalidateSize();return;}
+ servicesMap=L.map('servicesMap').setView([18.5204,73.8567],13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(servicesMap);
+ if(navigator.geolocation)navigator.geolocation.getCurrentPosition(pos=>{
+  userLocation=[pos.coords.latitude,pos.coords.longitude];
+  L.circle(userLocation,{radius:30,color:"blue",fillOpacity:0.3}).addTo(servicesMap);
+ });
+ const types=[
+  {amenity:'hospital',color:'green',icon:'🩺',label:'Hospital'},
+  {amenity:'toilets',color:'blue',icon:'🚻',label:'Toilet'},
+  {amenity:'police',color:'red',icon:'🚔',label:'Police Station'},
+  {amenity:'bus_station',color:'orange',icon:'🚌',label:'Bus Stop'}
+ ];
+ for(const t of types){
+  const url=`https://overpass-api.de/api/interpreter?data=[out:json];node["amenity"="${t.amenity}"](around:4000,18.5204,73.8567);out;`;
+  const r=await fetch(url);const j=await r.json();
+  j.elements.slice(0,15).forEach(el=>{
+   if(!el.lat||!el.lon)return;
+   const popup=`<b>${t.icon} ${el.tags.name||t.label}</b><br>${t.label}<br>
+   <button class='btn' style='width:100%;padding:4px;font-size:12px;margin-top:4px'
+   onclick='getDirections(${el.lat},${el.lon})'>🧭 Get Directions</button>`;
+   const icon=L.divIcon({html:`<div style="background:${t.color};width:10px;height:10px;border-radius:50%;border:2px solid white;"></div>`});
+   L.marker([el.lat,el.lon],{icon}).addTo(servicesMap).bindPopup(popup);
+  });
+ }
+}
+
+function getDirections(lat,lng){
+ if(!userLocation)return alert("📍 Enable location first!");
+ if(routingControl)servicesMap.removeControl(routingControl);
+ routingControl=L.Routing.control({
+  waypoints:[L.latLng(userLocation[0],userLocation[1]),L.latLng(lat,lng)],
+  routeWhileDragging:false
+ }).addTo(servicesMap);
+}
+
+// 🕒 Info panel logic (live time + rotating tips)
+function updateTime(){
+ document.getElementById('liveTime').textContent=`🕓 ${new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}`;
+}
+setInterval(updateTime,1000);
+updateTime();
+
+const tips=[
+ "“Making Pune cleaner, greener, smarter — together.”",
+ "“Segregate waste at source — your effort counts.”",
+ "“Report potholes, leaks, and civic issues responsibly.”",
+ "“Let’s build a sustainable and safe Pune for all.”",
+ "“Your city, your responsibility — stay aware, stay active.”"
+];
+let tipIndex=0;
+function updateTip(){
+ document.getElementById('tipText').textContent=tips[tipIndex];
+ tipIndex=(tipIndex+1)%tips.length;
+}
+setInterval(updateTip,6000);
+updateTip();
+</script>
+</body>
+</html>
